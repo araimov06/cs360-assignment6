@@ -20,11 +20,11 @@ function countRequests(requests, nowText) {
   );
   let overdue = 0;
 
-  for (const item of requests) {
-    if (Object.hasOwn(counts, item.status)) {
-      counts[item.status] += 1;
+  for (const request of requests) {
+    if (Object.hasOwn(counts, request.status)) {
+      counts[request.status] += 1;
     }
-    if (isOverdueFor(item.createdAt, nowText, item.status)) {
+    if (isOverdueFor(request.createdAt, nowText, request.status)) {
       overdue += 1;
     }
   }
@@ -32,30 +32,38 @@ function countRequests(requests, nowText) {
   return { total: requests.length, counts, overdue };
 }
 
-function prioritize(item, nowText) {
-  const age = hoursSince(item.createdAt, nowText);
-  if (Number.isNaN(age)) {
-    throw new Error(`Invalid date in request ${item.id}`);
+function isHighPriority(request, ageHours) {
+  return request.impact === "high" || ageHours >= HIGH_PRIORITY_AGE_HOURS;
+}
+
+function isMediumPriority(request, ageHours) {
+  return request.impact === "medium" || ageHours >= MEDIUM_PRIORITY_AGE_HOURS;
+}
+
+function priorityOf(request, ageHours) {
+  if (isHighPriority(request, ageHours)) {
+    return "HIGH";
+  }
+  if (isMediumPriority(request, ageHours)) {
+    return "MEDIUM";
+  }
+  return "LOW";
+}
+
+function toReportEntry(request, nowText) {
+  const ageHours = hoursSince(request.createdAt, nowText);
+  if (Number.isNaN(ageHours)) {
+    throw new Error(`Invalid date in request ${request.id}`);
   }
 
-  let x;
-  if (item.impact === "high") {
-    x = "HIGH";
-  } else if (age >= HIGH_PRIORITY_AGE_HOURS) {
-    x = "HIGH";
-  } else if (item.impact === "medium" || age >= MEDIUM_PRIORITY_AGE_HOURS) {
-    x = "MEDIUM";
-  } else {
-    x = "LOW";
-  }
-
+  const priority = priorityOf(request, ageHours);
   return {
-    id: item.id,
-    priority: x,
-    priorityRank: PRIORITY_RANK[x],
-    age,
-    status: item.status,
-    title: item.title,
+    id: request.id,
+    priority,
+    priorityRank: PRIORITY_RANK[priority],
+    ageHours,
+    status: request.status,
+    title: request.title,
   };
 }
 
@@ -63,8 +71,8 @@ function compareEntries(left, right) {
   if (left.priorityRank !== right.priorityRank) {
     return right.priorityRank - left.priorityRank;
   }
-  if (left.age !== right.age) {
-    return right.age - left.age;
+  if (left.ageHours !== right.ageHours) {
+    return right.ageHours - left.ageHours;
   }
   return STATUS_RANK[left.status] - STATUS_RANK[right.status];
 }
@@ -83,13 +91,13 @@ function formatSummary({ total, counts, overdue }) {
   ];
 }
 
-function formatEntry(item) {
+function formatEntry(entry) {
   return [
-    item.id,
-    item.priority,
-    statusLabel(item.status),
-    formatAge(item.age),
-    item.title,
+    entry.id,
+    entry.priority,
+    statusLabel(entry.status),
+    formatAge(entry.ageHours),
+    entry.title,
   ].join(" | ");
 }
 
@@ -98,7 +106,7 @@ export function buildMaintenanceReport(requests, nowText) {
     throw new TypeError("requests must be an array");
   }
 
-  const entries = requests.map((item) => prioritize(item, nowText));
+  const entries = requests.map((request) => toReportEntry(request, nowText));
   entries.sort(compareEntries);
   const summary = formatSummary(countRequests(requests, nowText));
 
