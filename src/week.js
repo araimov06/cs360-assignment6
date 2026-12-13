@@ -1,10 +1,11 @@
 import { elapsedHours } from "./date.js";
+import { OVERDUE_AGE_HOURS } from "./policy.js";
 
 export function isOverdueFor(createdAt, nowText, status) {
   if (status === "done") {
     return false;
   }
 
-  // NaN >= 24 is false, so an invalid date is never overdue.
-  return elapsedHours(createdAt, nowText) >= 24;
+  // NaN >= any number is false, so an invalid date is never overdue.
+  return elapsedHours(createdAt, nowText) >= OVERDUE_AGE_HOURS;
 }

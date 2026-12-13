@@ -1,38 +1,23 @@
 import { formatAge, hoursSince } from "./format.js";
+import {
+  HIGH_PRIORITY_AGE_HOURS,
+  MEDIUM_PRIORITY_AGE_HOURS,
+  PRIORITY_RANK,
+  STATUS_LABELS,
+  STATUS_RANK,
+} from "./policy.js";
 import { isOverdueFor } from "./week.js";
 
-const statusRank = {
-  open: 1,
-  "in-progress": 2,
-  blocked: 3,
-  review: 4,
-  done: 5,
-};
-
-function statusLabel(st) {
-  if (st === "in-progress") {
-    return "In progress";
-  }
-  if (st === "blocked") {
-    return "Blocked";
-  }
-  if (st === "review") {
-    return "Review";
-  }
-  if (st === "done") {
-    return "Done";
-  }
-  return "Open";
+function statusLabel(status) {
+  return Object.hasOwn(STATUS_LABELS, status)
+    ? STATUS_LABELS[status]
+    : STATUS_LABELS.open;
 }
 
 function countRequests(requests, nowText) {
-  const counts = {
-    open: 0,
-    "in-progress": 0,
-    blocked: 0,
-    review: 0,
-    done: 0,
-  };
+  const counts = Object.fromEntries(
+    Object.keys(STATUS_RANK).map((status) => [status, 0]),
+  );
   let overdue = 0;
 
   for (const item of requests) {
@@ -56,9 +41,9 @@ function prioritize(item, nowText) {
   let x;
   if (item.impact === "high") {
     x = "HIGH";
-  } else if (age >= 72) {
+  } else if (age >= HIGH_PRIORITY_AGE_HOURS) {
     x = "HIGH";
-  } else if (item.impact === "medium" || age >= 24) {
+  } else if (item.impact === "medium" || age >= MEDIUM_PRIORITY_AGE_HOURS) {
     x = "MEDIUM";
   } else {
     x = "LOW";
@@ -67,7 +52,7 @@ function prioritize(item, nowText) {
   return {
     id: item.id,
     priority: x,
-    priorityRank: x === "HIGH" ? 3 : x === "MEDIUM" ? 2 : 1,
+    priorityRank: PRIORITY_RANK[x],
     age,
     status: item.status,
     title: item.title,
@@ -81,18 +66,18 @@ function compareEntries(left, right) {
   if (left.age !== right.age) {
     return right.age - left.age;
   }
-  return statusRank[left.status] - statusRank[right.status];
+  return STATUS_RANK[left.status] - STATUS_RANK[right.status];
 }
 
 function formatSummary({ total, counts, overdue }) {
+  const statusLines = Object.keys(STATUS_RANK).map(
+    (status) => `${STATUS_LABELS[status]}: ${counts[status]}`,
+  );
+
   return [
     "MAINTENANCE REPORT",
     `Total: ${total}`,
-    `Open: ${counts.open}`,
-    `In progress: ${counts["in-progress"]}`,
-    `Blocked: ${counts.blocked}`,
-    `Review: ${counts.review}`,
-    `Done: ${counts.done}`,
+    ...statusLines,
     `Overdue: ${overdue}`,
     "--",
   ];
