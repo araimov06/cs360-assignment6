@@ -1,0 +1,2 @@
+$ diff evidence/before/report.txt evidence/after/report.txt
+[exit code: 0]
